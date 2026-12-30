@@ -168,10 +168,10 @@
 
 
   /* ---------- screenshots ---------- */
-  .grid{grid-auto-flow:dense}
-  .card.expanded{grid-column:1/-1}
-  .card.expanded .head{display:flex;gap:16px;align-items:center}
-  .card.expanded p{flex:none;max-width:640px}
+  /* Galleries expand inside their own card: the card never leaves its
+     grid cell, so opening/closing cannot reorder the other games or
+     move the toggle button away from the pointer. */
+  .grid{align-items:start}
   .card.featured .shots{flex-basis:100%}
   .actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
   .actions .play-btn{margin-top:0}
@@ -185,8 +185,16 @@
   .shots-toggle svg{width:15px;height:15px;flex:none;transition:transform .25s ease}
   .shots-toggle[aria-expanded="true"] svg{transform:rotate(180deg)}
   .card.featured .shots-toggle{min-height:48px;padding:13px 20px;border-radius:14px;font-size:15px}
-  .shots{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:4px}
+  .shots{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:4px}
+  .card.featured .shots{grid-template-columns:repeat(4,1fr)}
   .shots.wide{grid-template-columns:repeat(2,1fr)}
+  .shots-close{
+    grid-column:1/-1;min-height:44px;padding:10px 16px;
+    border:1px solid var(--line);border-radius:999px;background:rgba(255,255,255,.03);
+    color:var(--text);font:inherit;font-size:14px;font-weight:700;cursor:pointer;
+    transition:border-color .15s,background .15s;
+  }
+  .shots-close:hover{border-color:color-mix(in srgb,var(--game) 60%,transparent);background:rgba(255,255,255,.06)}
   .shots[hidden]{display:none}
   .shot{
     appearance:none;border:1px solid var(--line);border-radius:14px;overflow:hidden;
@@ -265,6 +273,7 @@
     .actions{flex-direction:column;align-items:stretch;align-self:stretch}
     .card.featured .shots-toggle{justify-content:center}
     .shots{grid-template-columns:repeat(2,1fr);gap:10px}
+    .card.featured .shots{grid-template-columns:repeat(2,1fr)}
     .shots.wide{grid-template-columns:1fr}
     .lb-prev{left:8px}
     .lb-next{right:8px}
@@ -594,30 +603,37 @@
     });
 
     /* ----- screenshot galleries ----- */
+    function setShotsOpen(btn, open){
+      var card = btn.closest('.card');
+      var box = document.getElementById(btn.getAttribute('aria-controls'));
+      var label = btn.querySelector('.toggle-label');
+      if (open) {
+        box.querySelectorAll('img[data-src]').forEach(function(img){
+          img.src = img.getAttribute('data-src');
+          img.removeAttribute('data-src');
+        });
+      }
+      box.hidden = !open;
+      card.classList.toggle('expanded', open);
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      label.textContent = open ? '스크린샷 접기' : '스크린샷 8장 보기';
+    }
     document.querySelectorAll('.shots-toggle').forEach(function(btn){
+      var box = document.getElementById(btn.getAttribute('aria-controls'));
+      /* a second close button at the end of the gallery, so closing
+         does not mean scrolling back up to the toggle */
+      var closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'shots-close';
+      closeBtn.textContent = '스크린샷 접기';
+      closeBtn.addEventListener('click', function(){
+        setShotsOpen(btn, false);
+        btn.focus({preventScroll:true});
+        btn.closest('.card').scrollIntoView({behavior:'smooth', block:'start'});
+      });
+      box.appendChild(closeBtn);
       btn.addEventListener('click', function(){
-        var card = btn.closest('.card');
-        var box = document.getElementById(btn.getAttribute('aria-controls'));
-        var label = btn.querySelector('.toggle-label');
-        var isOpen = btn.getAttribute('aria-expanded') === 'true';
-        if (isOpen) {
-          box.hidden = true;
-          card.classList.remove('expanded');
-          btn.setAttribute('aria-expanded', 'false');
-          label.textContent = '스크린샷 8장 보기';
-        } else {
-          box.querySelectorAll('img[data-src]').forEach(function(img){
-            img.src = img.getAttribute('data-src');
-            img.removeAttribute('data-src');
-          });
-          box.hidden = false;
-          card.classList.add('expanded');
-          btn.setAttribute('aria-expanded', 'true');
-          label.textContent = '스크린샷 접기';
-          if (card.getBoundingClientRect().top < 0) {
-            card.scrollIntoView({behavior:'smooth', block:'start'});
-          }
-        }
+        setShotsOpen(btn, btn.getAttribute('aria-expanded') !== 'true');
       });
     });
 
